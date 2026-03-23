@@ -1,11 +1,9 @@
-# Rappi Analytics — Sistema de Análisis Inteligente de Operaciones
-
-> Sistema de IA que democratiza el acceso a datos operacionales para los equipos de SP&A y Operations de Rappi. Permite hacer preguntas en lenguaje natural sobre métricas de 9 países y genera insights automáticos semanales.
-
-**Rol:** AI Engineer — Proceso de selección Rappi  
+# Sistema de Análisis Inteligente para Operaciones Rappi - Valentina Vitetta
+> Sistema de IA que democratiza el acceso a datos operacionales para los equipos de SP&A y Operations de Rappi. Permite hacer preguntas en lenguaje natural sobre métricas de 9 países y genera insights automáticos.
+ 
 **Cobertura de datos:** 9 países · 964 zonas · 13 métricas · 9 semanas de histórico  
 **Registros:** 12,573 (métricas) + 1,242 (órdenes)  
-**LLM:** Google Gemini 2.5 Flash · Patrón: LLM genera código → Executor lo corre → LLM narra
+**LLM:** Google Gemini 2.5 Flash
 
 ---
 
@@ -31,7 +29,7 @@ Usuario
   ▼
 Streamlit UI  (app.py)
   ├── pages/1_chatbot.py        ← Bot conversacional con memoria
-  └── pages/2_insights.py      ← Insights automáticos + reporte ejecutivo
+  └── pages/2_insights.py      ← Insights automáticos + reporte ejecutivo + Envío por correo
 
 src/
   ├── data_loader.py            ← Carga y normaliza Excel (forward-fill de nulls)
@@ -58,9 +56,9 @@ data/
 | **Executor con sandbox restringido** | `exec()` directo, LangChain tools | Sin acceso a OS/filesystem/red; solo pandas y numpy disponibles |
 | **Retry automático ante errores** | Fallar silenciosamente | El LLM reintenta con el mensaje de error como contexto; resuelve el 90%+ de fallos |
 | **Insights 100% pandas, narrativa con LLM** | Insights generados íntegros por LLM | Resultados determinísticos y reproducibles; LLM solo redacta, no calcula |
-| **SQLite para historial** | Redis, PostgreSQL, archivos JSON | Sin dependencia de servicios externos; funciona completamente offline |
-| **Gemini 2.5 Flash** | GPT-4o, Claude Sonnet, Llama | Mejor balance costo/capacidad para análisis de datos; JSON mode nativo reduce parsing errors |
-| **Streamlit sobre FastAPI + React** | FastAPI + React, Gradio | Demo en vivo inmediata; backend desacoplado y exportable como API si se necesita |
+| **SQLite para historial** | Redis, PostgreSQL, archivos JSON | Sin dependencia de servicios externos; funciona completamente offline; tiempo de desarrollo |
+| **Gemini 2.5 Flash** | GPT-4o, Claude Sonnet | Mejor balance costo/capacidad para análisis de datos; JSON mode nativo reduce parsing errors |
+| **Streamlit sobre FastAPI + React** | FastAPI + React, Gradio | Demo realizable en poco tiempo de desarrollo; backend desacoplado y exportable como API si se necesita |
 | **HTML para reporte ejecutivo** | PDF (reportlab/WeasyPrint), Markdown | Embebible en Streamlit, enviable por email, visualizable sin dependencias |
 
 ---
@@ -94,7 +92,7 @@ Usuario: "¿Cuáles son las 5 zonas con mayor Lead Penetration esta semana?"
 Output: { narrative, result_df, figure, suggestions }
 ```
 
-**Por qué no Text-to-SQL:** Los datos están en formato long (una fila por zona × métrica × semana). Las queries requieren pivots, melts y cálculos estadísticos que son difíciles de expresar en SQL estándar pero triviales en pandas. El LLM entiende la estructura del DataFrame y genera código idiomático.
+**Por qué no Text-to-SQL:** Los datos están en formato long (una fila por zona × métrica × semana). Las queries requieren pivots, melts y cálculos estadísticos que son difíciles de expresar en SQL estándar pero triviales en pandas. El LLM entiende la estructura del DataFrame y genera el código.
 
 **Por qué el sandbox:** El código generado por el LLM se ejecuta con `exec()`. Sin restricciones, un prompt adversarial podría ejecutar `os.remove()` o hacer requests HTTP. El sandbox limita el namespace a solo lo necesario para el análisis.
 
@@ -163,7 +161,7 @@ El bot responde preguntas en lenguaje natural sobre las métricas operacionales.
 
 **Memoria conversacional:** El historial de la conversación (últimas 10 interacciones) se incluye en cada llamada al LLM, permitiendo referencias como "¿y en Colombia?" sin repetir el contexto.
 
-**Exportación:** Cada resultado tabular tiene un botón de descarga CSV.
+**Exportación:** Cada resultado tabular o gráfico generado tiene un botón de descarga.
 
 **Historial persistido:** Las conversaciones se guardan en SQLite y pueden recuperarse desde el sidebar.
 
@@ -173,7 +171,7 @@ El bot responde preguntas en lenguaje natural sobre las métricas operacionales.
 
 ### Página: Insights Automáticos (`/Insights Automáticos`)
 
-Detecta 5 categorías de insights usando **lógica 100% pandas** (sin LLM). El LLM solo redacta el resumen ejecutivo al final.
+Detecta 5 categorías de insights:
 
 | Categoría | Lógica de detección | Parámetro configurable |
 |-----------|--------------------|-----------------------|
@@ -305,7 +303,5 @@ rappi-ai-operaciones/
 | **Deployment** | Solo local. Sin autenticación. | Streamlit Cloud / Railway con secrets management |
 | **Autenticación** | Un solo contexto para todos | Auth por equipo (SP&A vs Operations con permisos distintos) |
 | **Actualización de datos** | Requiere reemplazar data.xlsx manualmente | Pipeline de ingesta automática (dbt + Airflow / BigQuery connector) |
-| **Timeout del executor** | Sin límite de tiempo (un loop infinito cuelga la app) | `concurrent.futures` con timeout de 10s |
 | **Feedback loop** | No hay registro de queries mal respondidas | Logging de queries + ratings para mejorar el system prompt |
-| **Alertas proactivas** | El reporte solo se genera on-demand | Cron job / Airflow DAG para envío automático semanal |
 | **Costo de LLM a escala** | Cada query hace 1–2 llamadas al LLM | Caching de resultados para queries recurrentes (Redis) |
