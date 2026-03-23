@@ -1,3 +1,5 @@
 .env
 __pycache__/
 *.pyc
+# Ignore chat assets
+data/chat_assets/
